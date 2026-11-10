@@ -1,0 +1,54 @@
+# Теки, зроблені Unity автоматично
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# IDE-файли проєкту, зроблені Unity автоматично
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+ExportedObj/
+.consulo/
+.vs/
+.vscode/
+.idea/
+
+# Метадані для налагодження та аналітики
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# Збірки
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Тимчасові та службові файли ОС
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Скриншоти поза фінальним набором
+/Screenshots/*
+!/Screenshots/final/
