@@ -81,6 +81,7 @@ namespace BrickGame.Data
                 if (!Enum.IsDefined(typeof(BrickType), c.type)) return "невідомий тип блоку";
                 if (!used.Add(c.y * 100 + c.x)) return "два блоки в одній клітинці";
                 if (c.hp < 1) c.hp = 1;
+                if (c.color < 0 || c.color >= Palette.BrickColors.Length) c.color = 0;
             }
             if (string.IsNullOrWhiteSpace(name)) name = "Без назви";
             return null;
