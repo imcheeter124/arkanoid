@@ -17,6 +17,9 @@ namespace BrickGame
 
         public static App I { get; private set; }
 
+        public GameConfig Config { get; private set; }
+        public RecordTable Records { get; private set; }
+        public AudioHub Audio { get; private set; }
         public Camera Cam { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -38,6 +41,13 @@ namespace BrickGame
             SetupPostFx();
             SetupBackdrop();
             SetupScanlines();
+
+            Audio = gameObject.AddComponent<AudioHub>();
+
+            Config = Storage.LoadConfig(out string warning);
+            Records = Storage.LoadRecords();
+            ApplyConfig(false);
+            if (warning != null) Debug.LogWarning(warning);
         }
 
         void SetupCamera()
@@ -175,6 +185,29 @@ namespace BrickGame
                 float s = Mathf.Max(1f, Mathf.Round(Screen.height / 1080f));
                 _scanlines.uvRect = new Rect(0, 0, 1, Screen.height / (4f * s));
             }
+        }
+
+        // ---------- налаштування ----------
+
+        public void ApplyConfig(bool video)
+        {
+            Audio.Apply(Config);
+            if (!video || Application.isEditor) return;
+            FullScreenMode mode = Config.screenMode == 0 ? FullScreenMode.ExclusiveFullScreen
+                : Config.screenMode == 1 ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            Screen.SetResolution(Config.width, Config.height, mode);
+        }
+
+        public void SaveConfig()
+        {
+            string error = Storage.SaveConfig(Config);
+            if (error != null) Debug.LogWarning("Налаштування не збережено: " + error);
+        }
+
+        public void SaveRecords()
+        {
+            string error = Storage.SaveRecords(Records);
+            if (error != null) Debug.LogWarning("Таблицю рекордів не збережено: " + error);
         }
 
         public void Quit()
