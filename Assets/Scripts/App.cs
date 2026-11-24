@@ -1,5 +1,6 @@
 using BrickGame.Core;
 using BrickGame.Data;
+using BrickGame.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -20,7 +21,11 @@ namespace BrickGame
         public GameConfig Config { get; private set; }
         public RecordTable Records { get; private set; }
         public AudioHub Audio { get; private set; }
+        public Dialogs Dialogs { get; private set; }
+        public Canvas Canvas { get; private set; }
         public Camera Cam { get; private set; }
+
+        GameObject _screen;       // корінь поточного екрана інтерфейсу
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -41,13 +46,17 @@ namespace BrickGame
             SetupPostFx();
             SetupBackdrop();
             SetupScanlines();
+            Canvas = UIKit.CreateCanvas();
+            DontDestroyOnLoad(Canvas.gameObject);
+            Dialogs = Dialogs.Create(Canvas);
 
             Audio = gameObject.AddComponent<AudioHub>();
+            UIKit.ClickSound = () => Audio.Play(Sfx.Click);
 
             Config = Storage.LoadConfig(out string warning);
             Records = Storage.LoadRecords();
             ApplyConfig(false);
-            if (warning != null) Debug.LogWarning(warning);
+            if (warning != null) Dialogs.Message("Помилка читання файлу", warning, true);
         }
 
         void SetupCamera()
@@ -201,13 +210,30 @@ namespace BrickGame
         public void SaveConfig()
         {
             string error = Storage.SaveConfig(Config);
-            if (error != null) Debug.LogWarning("Налаштування не збережено: " + error);
+            if (error != null) Dialogs.Message("Помилка запису", "Налаштування не збережено: " + error, true);
         }
 
         public void SaveRecords()
         {
             string error = Storage.SaveRecords(Records);
-            if (error != null) Debug.LogWarning("Таблицю рекордів не збережено: " + error);
+            if (error != null) Dialogs.Message("Помилка запису", "Таблицю рекордів не збережено: " + error, true);
+        }
+
+        // ---------- навігація ----------
+
+        void Clear()
+        {
+            Time.timeScale = 1f;
+            if (_screen != null) { Destroy(_screen); _screen = null; }
+        }
+
+        public RectTransform NewScreen(string name)
+        {
+            var rt = UIKit.Node(name, Canvas.transform);
+            rt.Stretch();
+            rt.SetAsFirstSibling(); // діалоги лишаються зверху
+            _screen = rt.gameObject;
+            return rt;
         }
 
         public void Quit()
