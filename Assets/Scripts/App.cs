@@ -1,5 +1,6 @@
 using BrickGame.Core;
 using BrickGame.Data;
+using BrickGame.Screens;
 using BrickGame.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -56,6 +57,8 @@ namespace BrickGame
             Config = Storage.LoadConfig(out string warning);
             Records = Storage.LoadRecords();
             ApplyConfig(false);
+
+            ShowMainMenu();
             if (warning != null) Dialogs.Message("Помилка читання файлу", warning, true);
         }
 
@@ -234,6 +237,47 @@ namespace BrickGame
             rt.SetAsFirstSibling(); // діалоги лишаються зверху
             _screen = rt.gameObject;
             return rt;
+        }
+
+        public void ShowMainMenu() { Clear(); MainMenuScreen.Build(this); }
+        public void ShowLevelSelect(bool customTab = false) { Clear(); LevelSelectScreen.Build(this, customTab); }
+        public void ShowSettings() { Clear(); SettingsScreen.Build(this); }
+        public void ShowEditor(LevelData level = null) { Dialogs.Message("Редактор рівнів", "Редактор рівнів ще в розробці."); }
+
+        /// <summary>Запуск рівня. <paramref name="returnToEditor"/> — режим Play Test із редактора.</summary>
+        public void StartLevel(LevelData level, bool custom, int defaultIndex = -1, LevelData returnToEditor = null, SaveGame resume = null)
+        {
+            // TODO: ігрова сесія
+            Dialogs.Message(level.name, "Ігровий процес ще в розробці.");
+        }
+
+        /// <summary>Список збережень (Load): вибір файлу та продовження гри з нього.</summary>
+        public void ContinueSavedGame()
+        {
+            Dialogs.Pick("Завантаження гри", Storage.ListSaves(), "Збережених ігор ще немає.", LoadSavedGame, DescribeSave);
+        }
+
+        public void LoadSavedGame(string name)
+        {
+            var r = Storage.LoadProgress(name);
+            if (!r.Ok)
+            {
+                Dialogs.Message("Помилка читання файлу", $"Збереження «{name}» не завантажено: {r.Error}", true);
+                return;
+            }
+            StartLevel(r.Value.level, r.Value.custom, r.Value.defaultIndex, null, r.Value);
+        }
+
+        /// <summary>Підпис збереження у списку: назва файлу та короткі відомості про прогрес.</summary>
+        static string DescribeSave(string name)
+        {
+            var r = Storage.LoadProgress(name);
+            if (!r.Ok) return $"{name}\n<color=#{ColorUtility.ToHtmlStringRGB(Palette.Danger)}>файл пошкоджено</color>";
+            var s = r.Value;
+            int t = Mathf.FloorToInt(s.time);
+            // піксельний шрифт широкий, тому деталі — у два короткі рядки приглушеним кольором
+            return $"{name}\n<color=#{ColorUtility.ToHtmlStringRGB(Palette.TextDim)}>{s.levelName} · рахунок {s.score}\nжиття {s.lives} · {t / 60:00}:{t % 60:00}" +
+                   (string.IsNullOrEmpty(s.savedAt) ? "" : $" · {s.savedAt}") + "</color>";
         }
 
         public void Quit()
