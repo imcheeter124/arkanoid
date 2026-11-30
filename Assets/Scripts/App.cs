@@ -1,5 +1,6 @@
 using BrickGame.Core;
 using BrickGame.Data;
+using BrickGame.Game;
 using BrickGame.Screens;
 using BrickGame.UI;
 using UnityEngine;
@@ -27,6 +28,7 @@ namespace BrickGame
         public Camera Cam { get; private set; }
 
         GameObject _screen;       // корінь поточного екрана інтерфейсу
+        GameSession _session;     // активна гра, якщо є
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -91,7 +93,7 @@ namespace BrickGame
             DontDestroyOnLoad(global.gameObject);
         }
 
-        /// <summary>Загальне 2D-світло.</summary>
+        /// <summary>Загальне 2D-світло. Під час гри <see cref="GameSession"/> приглушує його (темне поле).</summary>
         public Light2D GlobalLight { get; private set; }
         public const float MenuLight = 0.7f;
 
@@ -227,6 +229,7 @@ namespace BrickGame
         void Clear()
         {
             Time.timeScale = 1f;
+            if (_session != null) { Destroy(_session.gameObject); _session = null; }
             if (_screen != null) { Destroy(_screen); _screen = null; }
         }
 
@@ -247,8 +250,10 @@ namespace BrickGame
         /// <summary>Запуск рівня. <paramref name="returnToEditor"/> — режим Play Test із редактора.</summary>
         public void StartLevel(LevelData level, bool custom, int defaultIndex = -1, LevelData returnToEditor = null, SaveGame resume = null)
         {
-            // TODO: ігрова сесія
-            Dialogs.Message(level.name, "Ігровий процес ще в розробці.");
+            Clear();
+            var go = new GameObject("GameSession");
+            _session = go.AddComponent<GameSession>();
+            _session.Begin(this, level, custom, defaultIndex, returnToEditor, resume);
         }
 
         /// <summary>Список збережень (Load): вибір файлу та продовження гри з нього.</summary>
