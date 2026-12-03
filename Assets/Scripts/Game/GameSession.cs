@@ -29,7 +29,8 @@ namespace BrickGame.Game
         const float CatchHold = 3f;                              // прилипла куля сама злітає через 3 с
         const float MaxSpeedUp = 2f, SpeedUpPerHit = 0.025f;  // поступове прискорення кулі
         const float RespawnDelay = 1.1f;                         // пауза після вибуху платформи
-        const int BonusScore = 100, WinLifeScore = 500;
+        const float EnemyMinGap = 9f, EnemyMaxGap = 15f, EnemyFallSpeed = 0.45f;
+        const int MaxEnemies = 3, EnemyScore = 100, BonusScore = 100, WinLifeScore = 500;
         const int LifeEveryScore = 5000, MaxLives = 9;           // додаткове життя за кожні 5000 очок
         const int FullLivesScore = 1000;                         // бонус «життя», коли життів уже максимум
 
@@ -56,8 +57,11 @@ namespace BrickGame.Game
         const float PaddleMaxSpeed = 30f;
         readonly List<Ball> _balls = new List<Ball>();
         readonly List<Brick> _bricks = new List<Brick>();
+        readonly List<(Transform t, BonusType type)> _bonuses = new List<(Transform, BonusType)>();
         PhysicsMaterial2D _bounce;
 
+        readonly List<Transform> _bolts = new List<Transform>();
+        readonly List<Enemy> _enemies = new List<Enemy>();
         SpriteRenderer _paddleVisual, _paddleSide, _paddleShadow;
 
         /// <summary>Зсув «падаючих» тіней від об'єктів на поле: умовне верхнє світло падає згори-зліва,
@@ -70,7 +74,7 @@ namespace BrickGame.Game
 
         int _score, _lives, _remaining, _best, _nextLifeScore;
         float _time, _wideTimer, _slowTimer, _laserTimer, _catchTimer, _laserCooldown;
-        float _speedUp = 1f, _respawnTimer;
+        float _speedUp = 1f, _enemyTimer, _respawnTimer;
 
         RectTransform _hud;
         Text _scoreText, _timeText, _hintText;
@@ -94,6 +98,7 @@ namespace BrickGame.Game
             _saveName = resume?.fileName;
             _best = app.Records.Best(level.name);
             _nextLifeScore = (_score / LifeEveryScore + 1) * LifeEveryScore;
+            _enemyTimer = UnityEngine.Random.Range(EnemyMinGap, EnemyMaxGap);
 
             _bounce = new PhysicsMaterial2D("Bounce") { bounciness = 1f, friction = 0f };
             BuildField();
@@ -266,7 +271,7 @@ namespace BrickGame.Game
             _cannons = new SpriteRenderer[2];
             for (int i = 0; i < 2; i++)
             {
-                _cannons[i] = Gfx.Sprite2D("Cannon", go.transform, Gfx.Square, Palette.BonusColor(BonusType.Laser), new Vector2(3 * Gfx.P, 5 * Gfx.P), 1);
+                _cannons[i] = Gfx.Sprite2D("Cannon", go.transform, Gfx.Square, LaserColor, new Vector2(3 * Gfx.P, 5 * Gfx.P), 1);
                 _cannons[i].enabled = false;
             }
             _cannonScale = _cannons[0].transform.localScale;
@@ -368,12 +373,18 @@ namespace BrickGame.Game
         // тому елементи HUD «прив'язані» до країв поля за будь-якого співвідношення сторін екрана.
         const float UnitPx = 100f;
         const int MaxHearts = 9;
+        static readonly BonusType[] TimedBonuses = { BonusType.ExpandPaddle, BonusType.SlowBall, BonusType.Laser, BonusType.Catch };
 
         readonly Image[] _hearts = new Image[MaxHearts];
         readonly float[] _heartPop = new float[MaxHearts], _heartBreak = new float[MaxHearts];
         int _heartsShown, _heartsFlying;
 
-        const float WarnTime = 2.5f;
+        readonly RectTransform[] _bonusRows = new RectTransform[TimedBonuses.Length];
+        readonly CanvasGroup[] _bonusRowGroup = new CanvasGroup[TimedBonuses.Length];
+        readonly Text[] _bonusRowTimer = new Text[TimedBonuses.Length];
+        readonly RectTransform[] _bonusRowFill = new RectTransform[TimedBonuses.Length];
+        readonly float[] _bonusRowAge = new float[TimedBonuses.Length];
+        const float BonusBarWidth = 132f, WarnTime = 2.5f;
 
         void BuildHud()
         {
@@ -405,6 +416,9 @@ namespace BrickGame.Game
             var pause = UIKit.Button(bar, "II", TogglePause, 25);
             ((RectTransform)pause.transform).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(52, 52));
 
+            // ---- ліворуч від поля: активні тимчасові бонуси з таймером ----
+            for (int i = 0; i < TimedBonuses.Length; i++) BonusRow(i, left - 28f);
+
             // ---- підказка під полем ----
             _hintText = UIKit.Label(_hud, "", 25, Palette.TextDim, TextAnchor.MiddleCenter);
             _hintText.rectTransform.Center(new Vector2(0, FieldBottom * UnitPx - 14f), new Vector2(right - left, 26));
@@ -424,12 +438,74 @@ namespace BrickGame.Game
             return v;
         }
 
+        void BonusRow(int i, float rightEdge)
+        {
+            var type = TimedBonuses[i];
+            var color = Palette.BonusColor(type);
+            var row = UIKit.Node("Active" + type, _hud);
+            row.Place(new Vector2(0.5f, 0.5f), new Vector2(1f, 1f), new Vector2(rightEdge, 0), new Vector2(200, 52));
+            _bonusRows[i] = row;
+            _bonusRowGroup[i] = row.gameObject.AddComponent<CanvasGroup>();
+            _bonusRowGroup[i].blocksRaycasts = false;
+
+            var badge = UIKit.Panel(row, color, "Badge", false);
+            badge.sprite = Gfx.Badge;
+            badge.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(45, 45)); // 15 пікселів × 3
+            var icon = UIKit.Panel(badge.transform, Palette.Background, "Icon", false);
+            icon.sprite = Gfx.BonusIcon(type);
+            icon.rectTransform.Stretch(9, 9, 9, 9); // піктограма 9 пікселів × 3
+
+            _bonusRowTimer[i] = UIKit.Label(row, "", 38, color, TextAnchor.UpperLeft);
+            _bonusRowTimer[i].rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -2), new Vector2(BonusBarWidth, 28));
+            // смужка часу, що лишився: темна підкладка + заливка кольором бонусу
+            var back = UIKit.Panel(row, Palette.PanelLight, "BarBack", false);
+            back.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(60, 6), new Vector2(BonusBarWidth, 8));
+            var fill = UIKit.Panel(back.transform, color, "Fill", false);
+            fill.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(BonusBarWidth, 8));
+            _bonusRowFill[i] = fill.rectTransform;
+            row.gameObject.SetActive(false);
+        }
+
+        float TimerOf(BonusType t)
+        {
+            switch (t)
+            {
+                case BonusType.ExpandPaddle: return _wideTimer;
+                case BonusType.SlowBall: return _slowTimer;
+                case BonusType.Laser: return _laserTimer;
+                case BonusType.Catch: return _catchTimer;
+                default: return 0f;
+            }
+        }
+
+        static float DurationOf(BonusType t) => t == BonusType.Laser ? LaserDuration : BonusDuration;
+
         void RefreshHud()
         {
             _scoreText.text = _score.ToString("D6");
             int s = Mathf.FloorToInt(_time);
             _timeText.text = $"{s / 60:00}:{s % 60:00}";
             RefreshHearts();
+
+            // активні бонуси шикуються в колонку зверху вниз; новий «вистрибує», а перед завершенням блимає
+            float dt = Time.deltaTime, y = FieldTop * UnitPx - 10f;
+            for (int i = 0; i < TimedBonuses.Length; i++)
+            {
+                var type = TimedBonuses[i];
+                float timer = TimerOf(type);
+                bool active = timer > 0f;
+                if (_bonusRows[i].gameObject.activeSelf != active) _bonusRows[i].gameObject.SetActive(active);
+                if (!active) continue;
+                _bonusRowAge[i] += dt;
+                _bonusRows[i].anchoredPosition = new Vector2(_bonusRows[i].anchoredPosition.x, y);
+                y -= 64f;
+                float pop = EaseOutBack(Mathf.Clamp01(_bonusRowAge[i] / 0.3f));
+                _bonusRows[i].localScale = new Vector3(pop, pop, 1f);
+                _bonusRowTimer[i].text = Mathf.CeilToInt(timer).ToString();
+                // ширина заливки кратна 4 пікселям — смужка «зменшується» піксельними кроками
+                _bonusRowFill[i].sizeDelta = new Vector2(Mathf.Round(BonusBarWidth * timer / DurationOf(type) / 4f) * 4f, 8);
+                _bonusRowGroup[i].alpha = timer < WarnTime && Blink(8f) ? 0.3f : 1f;
+            }
         }
 
         /// <summary>Сердечка життів: нове «вистрибує», втрачене блимає й зникає.</summary>
@@ -531,12 +607,17 @@ namespace BrickGame.Game
                 else
                 {
                     _time += dt;
-                    UpdateStuckBalls(fireDown);
+                    bool released = UpdateStuckBalls(fireDown);
+                    if (!released && fireHeld) TryFireLaser();
+                    UpdateEnemySpawn(dt);
                 }
                 UpdateHint(anyLaunched);
             }
 
             UpdateTimers();
+            UpdateBonuses();
+            UpdateBolts();
+            UpdateEnemies();
             UpdateParticles();
             UpdatePopups();
             UpdateWaves();
@@ -870,6 +951,97 @@ namespace BrickGame.Game
             if (App != null && App.GlobalLight != null) App.GlobalLight.intensity = App.MenuLight;
         }
 
+        void UpdateBonuses()
+        {
+            for (int i = _bonuses.Count - 1; i >= 0; i--)
+            {
+                var (t, type) = _bonuses[i];
+                t.position += Vector3.down * BonusFallSpeed * Time.deltaTime;
+                // пульсує лише м'яке світіння — масштабування спотворило б пікселі капсули
+                var glow = t.GetChild(0).GetComponent<SpriteRenderer>();
+                var gc = glow.color;
+                gc.a = 0.35f + 0.2f * Mathf.Sin(Time.time * 7f);
+                glow.color = gc;
+                Vector3 p = t.position, pp = _paddle.transform.position;
+                bool caught = _paddleVisual.enabled
+                    && Mathf.Abs(p.x - pp.x) < _paddle.Width * 0.5f + 0.25f && Mathf.Abs(p.y - pp.y) < 0.3f;
+                if (caught) ApplyBonus(type);
+                if (caught || p.y < FieldBottom - 0.5f)
+                {
+                    Destroy(t.gameObject);
+                    _bonuses.RemoveAt(i);
+                }
+            }
+        }
+
+        void ApplyBonus(BonusType type)
+        {
+            App.Audio.Play(Sfx.Bonus);
+            var color = Palette.BonusColor(type);
+            Vector2 at = _paddle.transform.position;
+            // життів уже максимум — бонус «Додаткове життя» замість життя дає очки
+            bool livesFull = type == BonusType.ExtraLife && _lives >= MaxLives;
+            string hint = livesFull ? $"максимум життів: +{FullLivesScore} очок" : Palette.BonusHint(type);
+            // назва бонусу і коротка підказка, що він робить; попередній такий напис одразу зникає, щоб не накладались
+            foreach (var old in _bonusCaption) if (old != null) old.age = old.life;
+            _bonusCaption[0] = FloatingText(Palette.BonusName(type), color, (Vector3)at + Vector3.up * 1.15f, 32, 1.6f, 0.7f);
+            _bonusCaption[1] = FloatingText(hint, Palette.Text, (Vector3)at + Vector3.up * 0.72f, 16, 1.6f, 0.7f);
+            // спільний ефект підбору: хвиля кольору бонусу та іскри від платформи
+            RingWave(at, color, 4, 30, 0.45f);
+            Burst(at, color, 14, 3.5f);
+            switch (type)
+            {
+                case BonusType.ExpandPaddle:
+                    _wideTimer = BonusDuration;
+                    TweenWidth(PaddleWide); // платформа «пружно» розтягується
+                    break;
+                case BonusType.SlowBall:
+                    _slowTimer = BonusDuration;
+                    _speedUp = 1f; // як у класичній грі, сповільнення скидає й накопичене прискорення
+                    // від кожної кулі розходяться дві «крижані» хвилі — ніби час сповільнюється
+                    foreach (var b in _balls)
+                    {
+                        RingWave(b.transform.position, color, 2, 22, 0.6f);
+                        RingWave(b.transform.position, color, 2, 22, 0.6f, 0.2f);
+                    }
+                    break;
+                case BonusType.ExtraLife:
+                    if (livesFull)
+                    {
+                        AddScore(FullLivesScore);
+                        break;
+                    }
+                    _lives++;
+                    FlyHeart(at); // сердечко летить у лічильник життів
+                    break;
+                case BonusType.MultiBall:
+                    Ball source = null;
+                    foreach (var b in _balls) if (b.Launched && !b.Stuck) { source = b; break; }
+                    if (source == null) foreach (var b in _balls) if (b.Launched) { source = b; break; }
+                    if (source == null) break;
+                    Vector2 v = source.Stuck ? Vector2.up : source.Body.linearVelocity.normalized;
+                    // спалах у точці, де куля «розділяється» на три
+                    RingWave(source.transform.position, color, 2, 16, 0.35f);
+                    Burst(source.transform.position, color, 10, 3f);
+                    foreach (float angle in new[] { 25f, -25f })
+                    {
+                        var extra = CreateBall(source.transform.position);
+                        extra.Launch(Quaternion.Euler(0, 0, angle) * v);
+                    }
+                    break;
+                case BonusType.Laser:
+                    _laserTimer = LaserDuration;
+                    break;
+                case BonusType.Catch:
+                    _catchTimer = BonusDuration;
+                    for (int i = 0; i < 6; i++) Drip(at + new Vector2(UnityEngine.Random.Range(-0.8f, 0.8f), -0.1f));
+                    break;
+            }
+            int row = Array.IndexOf(TimedBonuses, type);
+            if (row >= 0) _bonusRowAge[row] = 0f; // рядок у колонці бонусів «вистрибне» знову
+            AddScore(BonusScore);
+        }
+
         /// <summary>Нарахування очок; кожні <see cref="LifeEveryScore"/> очок гравець отримує додаткове життя
         /// (якщо життів уже <see cref="MaxLives"/>, рубіж просто пропускається — очки вже нараховано).</summary>
         void AddScore(int points)
@@ -924,6 +1096,8 @@ namespace BrickGame.Game
             _widthT = 1f;
             _cannonOut = 0f;
             _speedUp = 1f;
+            foreach (var bolt in _bolts) if (bolt != null) Destroy(bolt.gameObject);
+            _bolts.Clear();
 
             if (_lives <= 0) { Finish(false); return; }
             App.Audio.Play(Sfx.LifeLost);
@@ -937,6 +1111,7 @@ namespace BrickGame.Game
             AddScore(points);
             Burst(brick.transform.position, Palette.CellColor(brick.Cell), 8, 3f);
             AddShake(0.04f);
+            if (brick.Cell.type == BrickType.Bonus) DropBonus(brick.transform.position);
             _bricks.Remove(brick);
             _level.cells.Remove(brick.Cell);
             Destroy(brick.gameObject);
@@ -948,6 +1123,37 @@ namespace BrickGame.Game
 
         // ймовірності випадання: ExpandPaddle, SlowBall, ExtraLife, MultiBall, Laser, Catch
         static readonly int[] BonusWeights = { 18, 16, 8, 16, 18, 16 };
+
+        static BonusType RandomBonus()
+        {
+            int total = 0;
+            foreach (int w in BonusWeights) total += w;
+            int r = UnityEngine.Random.Range(0, total);
+            for (int i = 0; i < BonusWeights.Length; i++)
+            {
+                if (r < BonusWeights[i]) return (BonusType)i;
+                r -= BonusWeights[i];
+            }
+            return BonusType.ExpandPaddle;
+        }
+
+        void DropBonus(Vector3 position)
+        {
+            var type = RandomBonus();
+            var color = Palette.BonusColor(type);
+            // значок бонусу: ореол + кольоровий круг + темна піктограма
+            var root = new GameObject("Bonus").transform;
+            root.SetParent(transform, false);
+            root.position = position;
+            // значок у натуральному розмірі: капсула 15 пікселів, піктограма 9 пікселів
+            Gfx.Sprite2D("Glow", root, Gfx.Glow, new Color(color.r, color.g, color.b, 0.45f), Vector2.one * 1.3f, 3);
+            Gfx.Sprite2D("Badge", root, Gfx.Badge, color, Vector2.one * 15 * Gfx.P, 4);
+            Gfx.Sprite2D("Icon", root, Gfx.BonusIcon(type), Palette.Background, Vector2.one * 9 * Gfx.P, 5);
+            PointLight(root, color, 1.4f, 0.8f);
+            Gfx.Sprite2D("Shadow", root, Gfx.Circle, new Color(0f, 0f, 0f, 0.45f), Vector2.one * 15 * Gfx.P, 2)
+                .transform.localPosition = ShadowOffset * 1.5f;
+            _bonuses.Add((root, type));
+        }
 
         // ---------- липка платформа ----------
 
@@ -984,7 +1190,138 @@ namespace BrickGame.Game
 
         // ---------- лазер ----------
 
+        static Color LaserColor => Palette.BonusColor(BonusType.Laser);
+
+        void TryFireLaser()
+        {
+            if (_laserTimer <= 0f || _laserCooldown > 0f) return;
+            _laserCooldown = LaserCooldown;
+            float hx = _paddle.Width * 0.5f - 0.16f;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                // постріл 2×8 ігрових пікселів, майже білий — у кадрі він світиться завдяки Bloom
+                var sr = Gfx.Sprite2D("Laser", transform, Gfx.Square, new Color(1f, 0.9f, 0.62f), new Vector2(2 * Gfx.P, 8 * Gfx.P), 6);
+                sr.transform.position = _paddle.transform.position + new Vector3(side * hx, 0.4f, 0f);
+                _bolts.Add(sr.transform);
+                Burst(_paddle.transform.position + new Vector3(side * hx, 0.3f, 0f), LaserColor, 2, 1.5f); // спалах із дула
+            }
+            App.Audio.Play(Sfx.Laser);
+        }
+
+        void UpdateBolts()
+        {
+            float step = LaserSpeed * Time.deltaTime;
+            for (int i = _bolts.Count - 1; i >= 0; i--)
+            {
+                var t = _bolts[i];
+                if (t == null) { _bolts.RemoveAt(i); continue; }
+                Vector2 tip = (Vector2)t.position + Vector2.up * 0.17f;
+                bool done = tip.y > FieldTop;
+                if (!done)
+                {
+                    var hits = Physics2D.RaycastAll(tip, Vector2.up, step);
+                    Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                    foreach (var h in hits)
+                    {
+                        // кулі та платформа лазер не зупиняють
+                        if (h.collider.GetComponent<Ball>() != null || h.collider.GetComponent<Paddle>() != null) continue;
+                        var brick = h.collider.GetComponent<Brick>();
+                        var enemy = h.collider.GetComponent<Enemy>();
+                        if (brick != null)
+                        {
+                            bool destroyed = brick.Hit();
+                            App.Audio.Play(destroyed ? Sfx.Brick : Sfx.BrickStrong);
+                        }
+                        else if (enemy != null) KillEnemy(enemy);
+                        Burst(h.point, LaserColor, 4, 2.5f);
+                        done = true;
+                        break;
+                    }
+                }
+                if (done)
+                {
+                    Destroy(t.gameObject);
+                    _bolts.RemoveAt(i);
+                }
+                else t.position += Vector3.up * step;
+            }
+        }
+
         // ---------- вороги ----------
+
+        void UpdateEnemySpawn(float dt)
+        {
+            _enemyTimer -= dt;
+            if (_enemyTimer > 0f) return;
+            _enemyTimer = UnityEngine.Random.Range(EnemyMinGap, EnemyMaxGap);
+            if (_enemies.Count < MaxEnemies) SpawnEnemy();
+        }
+
+        void SpawnEnemy()
+        {
+            var go = new GameObject("Enemy");
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(UnityEngine.Random.Range(FieldLeft + 0.6f, FieldRight - 0.6f), FieldTop - 0.35f, 0f);
+            var body = go.AddComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Kinematic;
+            var col = go.AddComponent<CircleCollider2D>();
+            col.radius = Enemy.Size * 0.5f;
+            col.sharedMaterial = _bounce;
+            var c = Palette.Enemy;
+            Gfx.Sprite2D("Glow", go.transform, Gfx.Glow, new Color(c.r, c.g, c.b, 0.3f), Vector2.one * Enemy.Size * 1.9f, 5);
+            var visual = Gfx.Sprite2D("Visual", go.transform, Gfx.Enemy(0), c, Vector2.one * Enemy.Size, 6);
+            PointLight(go.transform, c, 1.3f, 0.6f);
+            Gfx.Sprite2D("Shadow", go.transform, Gfx.Circle, new Color(0f, 0f, 0f, 0.45f), Vector2.one * Enemy.Size * 0.9f, 4)
+                .transform.localPosition = ShadowOffset * 2.2f; // ворог «ширяє» вище за інші об'єкти
+            var enemy = go.AddComponent<Enemy>();
+            enemy.Init(visual, UnityEngine.Random.Range(0.7f, 1.3f) * (UnityEngine.Random.value < 0.5f ? -1f : 1f));
+            _enemies.Add(enemy);
+        }
+
+        void UpdateEnemies()
+        {
+            float dt = Time.deltaTime, r = Enemy.Size * 0.5f;
+            Vector3 pp = _paddle.transform.position;
+            for (int i = _enemies.Count - 1; i >= 0; i--)
+            {
+                var e = _enemies[i];
+                if (e == null || e.Dead) { _enemies.RemoveAt(i); continue; }
+                Vector2 p = e.Body.position;
+                p.x += e.SpeedX * dt;
+                p.y -= EnemyFallSpeed * (1f + 0.6f * Mathf.Sin(Time.time * 2f + e.Phase)) * dt; // нерівномірне «пливання»
+                if (p.x < FieldLeft + r) { p.x = FieldLeft + r; e.SpeedX = Mathf.Abs(e.SpeedX); }
+                if (p.x > FieldRight - r) { p.x = FieldRight - r; e.SpeedX = -Mathf.Abs(e.SpeedX); }
+                e.Body.position = p;
+                e.transform.position = p;
+                // піксельна анімація з двох кадрів замість обертання (обертання ламає піксельну сітку)
+                e.Visual.sprite = Gfx.Enemy(Mathf.FloorToInt(Time.time * 4f + e.Phase));
+
+                if (_paddleVisual.enabled && Mathf.Abs(p.x - pp.x) < _paddle.Width * 0.5f + r
+                    && Mathf.Abs(p.y - pp.y) < r + PaddleHeight * 0.5f)
+                {
+                    KillEnemy(e); // дотик платформи знищує ворога
+                    continue;
+                }
+                if (p.y < FieldBottom - 0.5f)
+                {
+                    e.Dead = true;
+                    Destroy(e.gameObject);
+                    _enemies.RemoveAt(i);
+                }
+            }
+        }
+
+        public void KillEnemy(Enemy e)
+        {
+            if (e == null || e.Dead) return;
+            e.Dead = true;
+            AddScore(EnemyScore);
+            App.Audio.Play(Sfx.Enemy);
+            Burst(e.transform.position, Palette.Enemy, 14, 4f);
+            AddShake(0.07f);
+            Popup($"+{EnemyScore}", Palette.Enemy, e.transform.position);
+            Destroy(e.gameObject);
+        }
 
         // ---------- частинки (уламки блоків, вибух платформи) ----------
 

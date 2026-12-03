@@ -118,6 +118,13 @@ namespace BrickGame.Game
                 return;
             }
 
+            var enemy = collision.collider.GetComponent<Enemy>();
+            if (enemy != null)
+            {
+                _session.KillEnemy(enemy);
+                return;
+            }
+
             var brick = collision.collider.GetComponent<Brick>();
             if (brick != null)
             {
