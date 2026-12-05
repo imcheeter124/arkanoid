@@ -245,7 +245,7 @@ namespace BrickGame
         public void ShowMainMenu() { Clear(); MainMenuScreen.Build(this); }
         public void ShowLevelSelect(bool customTab = false) { Clear(); LevelSelectScreen.Build(this, customTab); }
         public void ShowSettings() { Clear(); SettingsScreen.Build(this); }
-        public void ShowEditor(LevelData level = null) { Dialogs.Message("Редактор рівнів", "Редактор рівнів ще в розробці."); }
+        public EditorScreen ShowEditor(LevelData level = null) { Clear(); return EditorScreen.Build(this, level); }
 
         /// <summary>Запуск рівня. <paramref name="returnToEditor"/> — режим Play Test із редактора.</summary>
         public void StartLevel(LevelData level, bool custom, int defaultIndex = -1, LevelData returnToEditor = null, SaveGame resume = null)
