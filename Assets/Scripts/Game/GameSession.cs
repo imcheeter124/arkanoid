@@ -27,7 +27,7 @@ namespace BrickGame.Game
         const float BricksTopOffset = 0.7f;
         const float LaserDuration = 12f, LaserCooldown = 0.28f, LaserSpeed = 16f;
         const float CatchHold = 3f;                              // прилипла куля сама злітає через 3 с
-        const float MaxSpeedUp = 2f, SpeedUpPerHit = 0.025f;  // поступове прискорення кулі
+        const float MaxSpeedUp = 1.5f, SpeedUpPerHit = 0.01f;  // поступове прискорення кулі
         const float RespawnDelay = 1.1f;                         // пауза після вибуху платформи
         const float EnemyMinGap = 9f, EnemyMaxGap = 15f, EnemyFallSpeed = 0.45f;
         const int MaxEnemies = 3, EnemyScore = 100, BonusScore = 100, WinLifeScore = 500;
@@ -77,7 +77,7 @@ namespace BrickGame.Game
         float _speedUp = 1f, _enemyTimer, _respawnTimer;
 
         RectTransform _hud;
-        Text _scoreText, _timeText, _hintText;
+        Text _scoreText, _timeText, _hintText, _bestText;
         GameObject _overlay;
 
         bool PlayTest => _editorLevel != null;
@@ -392,13 +392,16 @@ namespace BrickGame.Game
             float left = FieldLeft * UnitPx, right = FieldRight * UnitPx;
             float barY = (FieldTop + 0.22f) * UnitPx + 6f; // над рамкою поля
 
-            // ---- верхній рядок: рівень, рахунок, час, життя, пауза ----
+            // ---- верхній рядок: рівень, рахунок, рекорд, час, життя, пауза ----
             var bar = UIKit.Node("TopBar", _hud);
             bar.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), new Vector2(0, barY), new Vector2(right - left, 60));
 
             string levelName = _level.name.Length > 15 ? _level.name.Substring(0, 14) + "…" : _level.name;
             BarStat(bar, PlayTest ? "PLAY TEST" : "РІВЕНЬ", 0, 380, PlayTest ? Palette.AccentWarm : Palette.TextDim).text = levelName;
             _scoreText = BarStat(bar, "РАХУНОК", 400, 200, Palette.TextDim);
+            _bestText = BarStat(bar, "РЕКОРД", 620, 200, Palette.TextDim);
+            _bestText.text = _best > 0 ? _best.ToString("D6") : "------";
+            _bestText.color = Palette.AccentWarm;
             _timeText = BarStat(bar, "ЧАС", 840, 130, Palette.TextDim);
 
             // життя — рядок піксельних сердечок
@@ -576,8 +579,11 @@ namespace BrickGame.Game
             ReadPaddleInput(kb);
             float dt = Time.deltaTime;
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            bool fireDown = spaceDown || (mouseDown && !overUi);
-            bool fireHeld = spaceNow || (mouseNow && !overUi);
+            // керування строго за вибраним у налаштуваннях пристроєм:
+            // «Миша» — рух мишею, запуск/постріл клацанням (пробіл теж); «Клавіатура» — лише клавіші
+            bool useMouse = UseMouse;
+            bool fireDown = spaceDown || (useMouse && mouseDown && !overUi);
+            bool fireHeld = spaceNow || (useMouse && mouseNow && !overUi);
 
             if (_respawnTimer > 0f)
             {
@@ -646,7 +652,7 @@ namespace BrickGame.Game
             float dx = 0f;
             float dir = 0f;
             bool boost = false;
-            if (kb != null)
+            if (kb != null && !UseMouse)
             {
                 if (kb.leftArrowKey.isPressed || kb.aKey.isPressed) dir -= 1f;
                 if (kb.rightArrowKey.isPressed || kb.dKey.isPressed) dir += 1f;
@@ -661,7 +667,7 @@ namespace BrickGame.Game
                 _keyVel = Mathf.MoveTowards(_keyVel, dir * top, KeyAccel * sens * dt);
                 dx += _keyVel * dt;
             }
-            if (Mouse.current != null)
+            if (UseMouse && Mouse.current != null)
                 dx += Mouse.current.delta.ReadValue().x * 0.012f * cfg.mouseSensitivity;
 
             float half = _paddle.Width * 0.5f;
@@ -672,7 +678,29 @@ namespace BrickGame.Game
         void FixedUpdate()
         {
             if (_paddle != null && !_ended)
-                _paddle.Body.MovePosition(new Vector2(_paddleX, PaddleY));
+                _paddle.Body.MovePosition(new Vector2(BlockedByBalls(_paddleX), PaddleY));
+        }
+
+        /// <summary>
+        /// Платформа кінематична («нескінченно важка») і могла б затиснути кулю між собою та бортом,
+        /// виштовхнувши її крізь стіну. Тому біля борту платформа впирається в кулю, а не тисне на неї.
+        /// </summary>
+        float BlockedByBalls(float x)
+        {
+            float half = _paddle.Width * 0.5f, cur = _paddle.Body.position.x;
+            const float nearWall = Ball.Radius * 3f + 0.1f;
+            foreach (var b in _balls)
+            {
+                if (b == null || !b.Launched || b.Stuck) continue;
+                Vector2 p = b.Body.position;
+                // куля на рівні платформи (включно з її верхніми кутами)
+                if (p.y > PaddleY + PaddleHeight * 0.5f + Ball.Radius + 0.05f || p.y < PaddleY - PaddleHeight * 0.5f - Ball.Radius) continue;
+                // лише куля збоку від платформи; платформу не штовхаємо назад, лише не пускаємо далі
+                if (p.x < cur - half && p.x < FieldLeft + nearWall) x = Mathf.Max(x, Mathf.Min(cur, p.x + Ball.Radius + half));
+                else if (p.x > cur + half && p.x > FieldRight - nearWall) x = Mathf.Min(x, Mathf.Max(cur, p.x - Ball.Radius - half));
+            }
+            if (x != _paddleX) _paddleX = _paddleTarget = x; // платформа не «проскакує» кулю, коли та відлетить
+            return x;
         }
 
         void UpdateTimers()
@@ -1486,9 +1514,15 @@ namespace BrickGame.Game
             string suggested = _saveName ?? Storage.SanitizeName($"{_level.name} {DateTime.Now:dd.MM HH-mm}");
             App.Dialogs.Prompt("Збереження гри", "Введіть назву файлу збереження (без розширення)", suggested, input =>
             {
+                string problem = Storage.NameProblem(input);
+                if (problem != null)
+                {
+                    App.Dialogs.Message("Некоректна назва", problem, true);
+                    return;
+                }
                 string name = Storage.SanitizeName(input);
-                if (name.Length == 0) return;
-                if (Storage.SaveExists(name) && name != _saveName)
+                // файл з такою назвою вже є — завжди питаємо, навіть якщо це те саме збереження
+                if (Storage.SaveExists(name))
                     App.Dialogs.Confirm("Перезапис файлу", $"Збереження з назвою «{name}» уже існує.\nПерезаписати його?",
                         "Перезаписати", () => WriteSave(name, save));
                 else WriteSave(name, save);
@@ -1525,7 +1559,7 @@ namespace BrickGame.Game
             if (!PlayTest && _score > 0)
             {
                 newRecord = _score > _best;
-                if (newRecord) _best = _score;
+                if (newRecord) { _best = _score; _bestText.text = _best.ToString("D6"); }
                 var entries = App.Records.entries;
                 entries.Add(new RecordEntry { level = _level.name, score = _score, time = _time, date = DateTime.Now.ToString("yyyy-MM-dd HH:mm") });
                 entries.Sort((a, b) => b.score.CompareTo(a.score));

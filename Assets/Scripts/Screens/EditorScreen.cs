@@ -416,9 +416,15 @@ namespace BrickGame.Screens
             if (!Validate()) return;
             _app.Dialogs.Prompt("Збереження рівня", "Введіть назву файлу рівня (без розширення)", _savedName ?? "", name =>
             {
+                string problem = Storage.NameProblem(name);
+                if (problem != null)
+                {
+                    _app.Dialogs.Message("Некоректна назва", problem, true);
+                    return;
+                }
                 name = Storage.SanitizeName(name);
-                if (name.Length == 0) return;
-                if (Storage.LevelExists(name) && name != _savedName)
+                // файл з такою назвою вже є — завжди питаємо, навіть якщо це той самий рівень
+                if (Storage.LevelExists(name))
                     _app.Dialogs.Confirm("Перезапис файлу", $"Рівень із назвою «{name}» уже існує.\nПерезаписати його?", "Перезаписати", () => Write(name));
                 else Write(name);
             }, "Назва рівня");

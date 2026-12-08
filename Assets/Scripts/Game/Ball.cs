@@ -87,6 +87,15 @@ namespace BrickGame.Game
                 return;
             }
             Vector2 v = Body.linearVelocity;
+            // страховка: якщо фізика все ж виштовхнула кулю за борт (наприклад, платформа затисла її
+            // біля стіни), повертаємо кулю в поле й відбиваємо від цього борту
+            Vector2 p = Body.position;
+            float minX = GameSession.FieldLeft + Radius, maxX = GameSession.FieldRight - Radius, maxY = GameSession.FieldTop - Radius;
+            bool outside = false;
+            if (p.x < minX) { p.x = minX; v.x = Mathf.Abs(v.x); outside = true; }
+            else if (p.x > maxX) { p.x = maxX; v.x = -Mathf.Abs(v.x); outside = true; }
+            if (p.y > maxY) { p.y = maxY; v.y = -Mathf.Abs(v.y); outside = true; }
+            if (outside) Body.position = p;
             if (v.sqrMagnitude < 0.01f) v = Vector2.up;
             Vector2 dir = v.normalized;
             if (Mathf.Abs(dir.y) < MinVerticalShare)

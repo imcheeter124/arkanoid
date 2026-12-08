@@ -90,6 +90,34 @@ namespace BrickGame.Data
         // ---------- рівні ----------
 
         public const int MaxNameLength = 40;
+        const string ForbiddenShown = "\\ / : * ? \" < > |";
+        static readonly string[] ReservedNames =
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        };
+
+        /// <summary>
+        /// Перевірка назви файлу, введеної користувачем. Повертає null, якщо назва допустима,
+        /// інакше — зрозуміле пояснення, що не так (символи не видаляються мовчки).
+        /// </summary>
+        public static string NameProblem(string input)
+        {
+            string name = (input ?? "").Trim();
+            if (name.Length == 0) return "Назва не може бути порожньою.";
+            foreach (char c in Path.GetInvalidFileNameChars())
+                if (name.IndexOf(c) >= 0)
+                    return "Назва містить заборонені символи.\nНе можна використовувати: " + ForbiddenShown;
+            if (name.EndsWith(".")) return "Назва не може закінчуватися крапкою.";
+            if (name.Length > MaxNameLength) return $"Назва задовга (символів: {name.Length}, максимум — {MaxNameLength}).";
+            string baseName = name.Split('.')[0].Trim();
+            foreach (var r in ReservedNames)
+                if (string.Equals(baseName, r, StringComparison.OrdinalIgnoreCase))
+                    return $"Назва «{baseName}» зарезервована системою Windows.\nОберіть іншу назву.";
+            return null;
+        }
+
         public static string SanitizeName(string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return "";
