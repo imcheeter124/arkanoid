@@ -75,8 +75,9 @@ namespace BrickGame.Data
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, JsonConvert.SerializeObject(obj, Settings));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
+                // заміна однією операцією файлової системи: на диску завжди лишається повна стара або нова версія
+                if (File.Exists(path)) File.Replace(tmp, path, null);
+                else File.Move(tmp, path);
                 return null;
             }
             catch (Exception e)

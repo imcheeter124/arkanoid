@@ -66,7 +66,16 @@ namespace BrickGame.Screens
                     if (!r.Ok) { broken.Add($"«{name}»: {r.Error}"); continue; }
                     var level = r.Value;
                     level.name = name;
-                    Card(app, content, level, () => app.StartLevel(level.Clone(), true));
+                    Card(app, content, level, () =>
+                    {
+                        // файл міг бути змінений вручну або отриманий від іншого гравця — перевіряємо прохідність
+                        string invalid = LevelValidator.Validate(level);
+                        if (invalid != null)
+                            app.Dialogs.Message("Некоректний рівень",
+                                $"Рівень «{level.name}» не можна запустити: {invalid}\nВідкрийте його в редакторі рівнів і виправте.", true);
+                        else
+                            app.StartLevel(level.Clone(), true);
+                    });
                     shown++;
                 }
                 if (shown == 0)
