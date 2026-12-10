@@ -57,7 +57,8 @@ namespace BrickGame
             UIKit.ClickSound = () => Audio.Play(Sfx.Click);
 
             Config = Storage.LoadConfig(out string warning);
-            Records = Storage.LoadRecords();
+            Records = Storage.LoadRecords(out string recordsWarning);
+            if (recordsWarning != null) warning = warning == null ? recordsWarning : warning + "\n" + recordsWarning;
             ApplyConfig(false);
 
             ShowMainMenu();

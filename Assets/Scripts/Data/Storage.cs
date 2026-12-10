@@ -191,10 +191,21 @@ namespace BrickGame.Data
 
         // ---------- рекорди ----------
 
-        public static RecordTable LoadRecords()
+        /// <summary>Повертає таблицю рекордів; якщо файл пошкоджено — порожню таблицю, текст попередження
+        /// і копію пошкодженого файлу поруч (records.json.bak).</summary>
+        public static RecordTable LoadRecords(out string warning)
         {
+            warning = null;
+            if (!File.Exists(RecordsPath)) return new RecordTable();
             var r = Read<RecordTable>(RecordsPath);
             if (r.Ok && r.Value.entries != null) return r.Value;
+            warning = "Таблицю рекордів не прочитано: " + (r.Error ?? "у файлі немає записів") + ".";
+            try
+            {
+                File.Copy(RecordsPath, RecordsPath + ".bak", true);
+                warning += " Копію файлу збережено як records.json.bak.";
+            }
+            catch (Exception e) { Debug.LogWarning("Не вдалося скопіювати файл рекордів: " + e.Message); }
             return new RecordTable();
         }
 
@@ -249,6 +260,8 @@ namespace BrickGame.Data
             if (r.Value.level == null) return Result<SaveGame>.Fail("у збереженні відсутній рівень");
             string problem = r.Value.level.CheckStructure();
             if (problem != null) return Result<SaveGame>.Fail("некоректна структура збереження: " + problem);
+            // початковий стан рівня потрібен лише для «Почати рівень заново»; у старих збереженнях його немає
+            if (r.Value.original != null && r.Value.original.CheckStructure() != null) r.Value.original = null;
             if (r.Value.lives < 1) r.Value.lives = 1;
             if (r.Value.score < 0) r.Value.score = 0;
             if (r.Value.time < 0f) r.Value.time = 0f;

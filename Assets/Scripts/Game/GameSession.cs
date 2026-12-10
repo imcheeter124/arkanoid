@@ -88,7 +88,7 @@ namespace BrickGame.Game
         {
             App = app;
             _level = level;
-            _original = level.Clone();
+            _original = (resume?.original ?? level).Clone();
             _custom = custom;
             _defaultIndex = defaultIndex;
             _editorLevel = editorLevel;
@@ -560,8 +560,8 @@ namespace BrickGame.Game
             UpdateCursor();
             if (_ended)
             {
-                // після завершення догравають лише ефекти (вибух платформи, уламки, написи)
-                UpdateParticles();
+                // після завершення догравають лише ефекти (вибух платформи, уламки, написи, останнє сердечко)
+                RefreshHearts(); UpdateParticles();
                 UpdatePopups();
                 UpdateWaves();
                 return;
@@ -1508,7 +1508,7 @@ namespace BrickGame.Game
             // знімок стану робимо одразу, поки гра стоїть на паузі
             var save = new SaveGame
             {
-                level = _level.Clone(), levelName = _level.name, score = _score, lives = _lives,
+                level = _level.Clone(), original = _custom ? _original.Clone() : null, levelName = _level.name, score = _score, lives = _lives,
                 time = _time, custom = _custom, defaultIndex = _defaultIndex
             };
             string suggested = _saveName ?? Storage.SanitizeName($"{_level.name} {DateTime.Now:dd.MM HH-mm}");

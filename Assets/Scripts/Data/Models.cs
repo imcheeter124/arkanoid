@@ -128,6 +128,7 @@ namespace BrickGame.Data
     public class SaveGame
     {
         public LevelData level;      // стан сітки на момент збереження
+        public LevelData original;   // початковий стан користувацького рівня (для «Почати рівень заново»)
         public string levelName;
         public int score;
         public int lives;

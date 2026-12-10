@@ -30,10 +30,13 @@ namespace BrickGame.Screens
         readonly List<LevelData> _undo = new List<LevelData>();
         readonly List<LevelData> _redo = new List<LevelData>();
 
+        // стан редактора на час Play Test: після повернення відновлюються позначка змін, назва файлу та історія дій
+        static EditorScreen _tested;
+
         RectTransform _gridRoot;
         Image[,] _cells;
         Text[,] _marks;
-        Text _nameText, _statusText;
+        Text _nameText, _statusText, _speedText, _livesText;
         Button _undoButton, _redoButton;
         readonly List<Image> _typeButtons = new List<Image>();
         readonly List<RectTransform> _colorButtons = new List<RectTransform>();
@@ -46,6 +49,15 @@ namespace BrickGame.Screens
             screen._level = level ?? new LevelData();
             screen._savedName = level != null && Storage.LevelExists(level.name) ? level.name : null;
             screen._dirty = level != null && screen._savedName == null && level.cells.Count > 0;
+            // поля C#-об'єкта лишаються доступними й після знищення самого екрана
+            if (!ReferenceEquals(_tested, null) && ReferenceEquals(_tested._level, level))
+            {
+                screen._savedName = _tested._savedName;
+                screen._dirty = _tested._dirty;
+                screen._undo.AddRange(_tested._undo);
+                screen._redo.AddRange(_tested._redo);
+            }
+            _tested = null;
             screen.BuildUi(root);
             return screen;
         }
@@ -78,10 +90,10 @@ namespace BrickGame.Screens
             Header(s, "Параметри рівня");
             UIKit.Stepper(s, "Стовпці", () => _level.cols.ToString(), () => Resize(-1, 0), () => Resize(1, 0), 200);
             UIKit.Stepper(s, "Рядки", () => _level.rows.ToString(), () => Resize(0, -1), () => Resize(0, 1), 200);
-            UIKit.Stepper(s, "Швидкість кулі", () => _level.ballSpeed.ToString("0.0"),
+            _speedText = UIKit.Stepper(s, "Швидкість кулі", () => _level.ballSpeed.ToString("0.0"),
                 () => SetParam(() => _level.ballSpeed = Mathf.Max(4f, _level.ballSpeed - 0.5f)),
                 () => SetParam(() => _level.ballSpeed = Mathf.Min(12f, _level.ballSpeed + 0.5f)), 200);
-            UIKit.Stepper(s, "Життя", () => _level.lives.ToString(),
+            _livesText = UIKit.Stepper(s, "Життя", () => _level.lives.ToString(),
                 () => SetParam(() => _level.lives = Mathf.Max(1, _level.lives - 1)),
                 () => SetParam(() => _level.lives = Mathf.Min(9, _level.lives + 1)), 200);
 
@@ -208,6 +220,8 @@ namespace BrickGame.Screens
         void RefreshState()
         {
             _nameText.text = (_savedName ?? "Новий рівень (не збережено)") + (_dirty && _savedName != null ? " *" : "");
+            _speedText.text = _level.ballSpeed.ToString("0.0"); // значення могли змінитися через Undo/Redo
+            _livesText.text = _level.lives.ToString();
             _undoButton.interactable = _undo.Count > 0;
             _redoButton.interactable = _redo.Count > 0;
             int destructible = 0;
@@ -450,6 +464,7 @@ namespace BrickGame.Screens
             if (!Validate()) return;
             var source = _level;
             if (string.IsNullOrWhiteSpace(source.name) || _savedName == null) source.name = _savedName ?? "Новий рівень";
+            _tested = this;
             _app.StartLevel(source.Clone(), true, -1, source);
         }
     }
