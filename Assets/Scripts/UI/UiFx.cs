@@ -21,8 +21,8 @@ namespace BrickGame.UI
 
         void Awake() => _selectable = GetComponent<Selectable>();
 
-        public void OnPointerEnter(PointerEventData e) => _over = true;
-        public void OnPointerExit(PointerEventData e) => _over = false;
+        public void OnPointerEnter(PointerEventData eventData) => _over = true;
+        public void OnPointerExit(PointerEventData eventData) => _over = false;
 
         void OnDisable()
         {

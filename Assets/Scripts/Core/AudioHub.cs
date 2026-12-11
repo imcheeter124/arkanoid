@@ -160,7 +160,8 @@ namespace BrickGame.Core
             {
                 phase += freq / Rate;
                 float p = phase - Mathf.Floor(phase);
-                float v = wave == Wave.Pulse ? (p < duty ? 1f : -1f) : 1f - 4f * Mathf.Abs(p - 0.5f);
+                float pulse = p < duty ? 1f : -1f;
+                float v = wave == Wave.Pulse ? pulse : 1f - 4f * Mathf.Abs(p - 0.5f);
                 float t = i / (float)Rate;
                 float env = Mathf.Min(1f, t * 400f) * Mathf.Lerp(0.65f, 1f, Mathf.Exp(-t * 12f));
                 if (i > length - release) env *= (length - i) / (float)release;

@@ -110,7 +110,7 @@ namespace BrickGame.Data
             foreach (char c in Path.GetInvalidFileNameChars())
                 if (name.IndexOf(c) >= 0)
                     return "Назва містить заборонені символи.\nНе можна використовувати: " + ForbiddenShown;
-            if (name.EndsWith(".")) return "Назва не може закінчуватися крапкою.";
+            if (name.EndsWith('.')) return "Назва не може закінчуватися крапкою.";
             if (name.Length > MaxNameLength) return $"Назва задовга (символів: {name.Length}, максимум — {MaxNameLength}).";
             string baseName = name.Split('.')[0].Trim();
             foreach (var r in ReservedNames)

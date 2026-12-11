@@ -662,7 +662,7 @@ namespace BrickGame.Game
             else
             {
                 // зміна напрямку — розгін починається заново
-                if (Mathf.Sign(_keyVel) != dir || _keyVel == 0f) _keyVel = dir * KeyStartSpeed * sens;
+                if (_keyVel * dir <= 0f) _keyVel = dir * KeyStartSpeed * sens;
                 float top = Mathf.Min((boost ? KeyBoostSpeed : KeyMaxSpeed) * sens, PaddleMaxSpeed);
                 _keyVel = Mathf.MoveTowards(_keyVel, dir * top, KeyAccel * sens * dt);
                 dx += _keyVel * dt;
@@ -699,7 +699,7 @@ namespace BrickGame.Game
                 if (p.x < cur - half && p.x < FieldLeft + nearWall) x = Mathf.Max(x, Mathf.Min(cur, p.x + Ball.Radius + half));
                 else if (p.x > cur + half && p.x > FieldRight - nearWall) x = Mathf.Min(x, Mathf.Max(cur, p.x - Ball.Radius - half));
             }
-            if (x != _paddleX) _paddleX = _paddleTarget = x; // платформа не «проскакує» кулю, коли та відлетить
+            if (!Mathf.Approximately(x, _paddleX)) _paddleX = _paddleTarget = x; // платформа не «проскакує» кулю, коли та відлетить
             return x;
         }
 
@@ -1565,8 +1565,7 @@ namespace BrickGame.Game
                 entries.Sort((a, b) => b.score.CompareTo(a.score));
                 // не більше десяти записів на рівень
                 int kept = 0;
-                for (int i = 0; i < entries.Count; i++)
-                    if (entries[i].level == _level.name && ++kept > 10) entries.RemoveAt(i--);
+                entries.RemoveAll(e => e.level == _level.name && ++kept > 10);
                 App.SaveRecords();
             }
 

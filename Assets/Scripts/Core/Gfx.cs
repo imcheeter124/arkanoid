@@ -207,7 +207,10 @@ namespace BrickGame.Core
                     if (corner) return Color.clear;
                     // липка платформа: два верхні ряди вкриті нерівним шаром слизу
                     if (skin == 3 && y >= h - 2 && x > 0 && x < w - 1)
-                        return y == h - 1 ? ((x % 3 == 1) ? slimeLight : slime) : ((x % 4 == 2) ? slimeLight : slime);
+                    {
+                        bool light = y == h - 1 ? x % 3 == 1 : x % 4 == 2;
+                        return light ? slimeLight : slime;
+                    }
                     if (x == 0 || x == w - 1 || y == 0 || y == h - 1) return outline;
                     if (x == 4 || x == w - 5) return outline;                         // шов між торцем і корпусом
                     bool isCap = x < 4 || x > w - 5;
@@ -215,11 +218,13 @@ namespace BrickGame.Core
                     {
                         // лазерна платформа: темні «дула» на торцях
                         if (skin == 2 && (x == 2 || x == w - 3) && y >= 3) return outline;
-                        return y == h - 2 ? capLight : y == 1 ? capDark : cap;
+                        if (y == h - 2) return capLight;
+                        return y == 1 ? capDark : cap;
                     }
                     if (y == 3) return core;                                          // світна смуга
                     if (y == 2) return (x % 2 == 0) ? metalDark : metal;              // дизеринг під смугою
-                    return y == h - 2 ? metalLight : y == 1 ? metalDark : metal;
+                    if (y == h - 2) return metalLight;
+                    return y == 1 ? metalDark : metal;
                 }, new Vector4(5, 0, 5, 0), normal);
             });
         }
@@ -237,7 +242,13 @@ namespace BrickGame.Core
             "..rrrrd..",
             "...rrd...",
             "....d....",
-        }, c => c == 'w' ? Hex("FFC8B8") : c == 'r' ? Hex("E8433F") : Hex("8E1E18")));
+        }, HeartColor));
+
+        static Color HeartColor(char c)
+        {
+            if (c == 'w') return Hex("FFC8B8");
+            return c == 'r' ? Hex("E8433F") : Hex("8E1E18");
+        }
 
         static readonly Dictionary<int, Sprite> _rings = new Dictionary<int, Sprite>();
 
@@ -388,7 +399,11 @@ namespace BrickGame.Core
                 float dx = x - 6f, dy = y - 6f, r = Mathf.Sqrt(dx * dx + dy * dy);
                 bool gap = f == 0 ? (Mathf.Abs(dx) < 1.5f || Mathf.Abs(dy) < 1.5f) : Mathf.Abs(Mathf.Abs(dx) - Mathf.Abs(dy)) < 1.5f;
                 if (r > 6.4f) return -1f;
-                if (r > 4.6f) return gap ? -1f : (dy > 0 ? 1f : 0.7f);   // кільце з прорізами
+                if (r > 4.6f)                                            // кільце з прорізами
+                {
+                    if (gap) return -1f;
+                    return dy > 0 ? 1f : 0.7f;
+                }
                 if (Mathf.Abs(dx) + Mathf.Abs(dy) <= 2.5f) return (dx < 0 && dy >= 0) ? 1f : 0.8f; // ядро-ромб
                 return -1f;
             }, normal: NormalMap(13, 13, (x, y) => DomeHeight(x, y, 6f, 6f, 6.6f), 3f)));
@@ -518,8 +533,9 @@ namespace BrickGame.Core
                 for (int x = 0; x < w; x++)
                 {
                     float v = value(x, y);
-                    px[y * w + x] = smooth ? new Color(1, 1, 1, v)
-                        : v < 0f ? new Color(0, 0, 0, 0) : new Color(v, v, v, 1f);
+                    if (smooth) px[y * w + x] = new Color(1, 1, 1, v);
+                    else if (v < 0f) px[y * w + x] = new Color(0, 0, 0, 0);
+                    else px[y * w + x] = new Color(v, v, v, 1f);
                 }
             tex.SetPixels32(px);
             tex.Apply();
@@ -602,7 +618,13 @@ namespace BrickGame.Core
             return Make(w, h, ppu, (x, y) =>
             {
                 char c = rows[h - 1 - y][x];
-                return c == 'h' ? 1f : c == 'f' ? 0.9f : c == 's' ? 0.65f : -1f;
+                switch (c)
+                {
+                    case 'h': return 1f;
+                    case 'f': return 0.9f;
+                    case 's': return 0.65f;
+                    default: return -1f;
+                }
             }, normal: normal);
         }
 

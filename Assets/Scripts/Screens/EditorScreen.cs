@@ -342,13 +342,11 @@ namespace BrickGame.Screens
                 var keepRedo = new List<LevelData>(_redo);
                 string saved = _savedName;
                 var fresh = _app.ShowEditor(_level);
-                {
-                    fresh._undo.AddRange(keepUndo);
-                    fresh._redo.AddRange(keepRedo);
-                    fresh._savedName = saved;
-                    fresh._dirty = true;
-                    fresh.RefreshState();
-                }
+                fresh._undo.AddRange(keepUndo);
+                fresh._redo.AddRange(keepRedo);
+                fresh._savedName = saved;
+                fresh._dirty = true;
+                fresh.RefreshState();
                 return;
             }
             RefreshState();

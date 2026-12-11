@@ -24,7 +24,7 @@ namespace BrickGame.UI
             return d;
         }
 
-        RectTransform Window(string title, Color titleColor, float height, out Transform body, out Action close)
+        void Window(string title, Color titleColor, float height, out Transform body, out Action close)
         {
             _layer.SetAsLastSibling();
             var shade = UIKit.Panel(_layer, new Color(0, 0, 0, 0.62f), "Shade", false);
@@ -38,7 +38,6 @@ namespace BrickGame.UI
             _open++;
             var go = shade.gameObject;
             close = () => { if (go != null) { _open--; Destroy(go); } };
-            return win.rectTransform;
         }
 
         /// <summary>Інформаційне повідомлення або повідомлення про помилку.</summary>
@@ -124,7 +123,7 @@ namespace BrickGame.UI
             StartCoroutine(Fade(box.gameObject));
         }
 
-        IEnumerator Fade(GameObject go)
+        static IEnumerator Fade(GameObject go)
         {
             var group = go.AddComponent<CanvasGroup>();
             yield return new WaitForSecondsRealtime(1.8f);

@@ -10,14 +10,14 @@ namespace BrickGame.Screens
         public int X, Y;
         public EditorScreen Owner;
 
-        public void OnPointerDown(PointerEventData e)
+        public void OnPointerDown(PointerEventData eventData)
         {
-            if (e.button == PointerEventData.InputButton.Middle) return;
+            if (eventData.button == PointerEventData.InputButton.Middle) return;
             Owner.BeginStroke();
-            Owner.StrokeTo(X, Y, e.button == PointerEventData.InputButton.Right);
+            Owner.StrokeTo(X, Y, eventData.button == PointerEventData.InputButton.Right);
         }
 
-        public void OnPointerEnter(PointerEventData e)
+        public void OnPointerEnter(PointerEventData eventData)
         {
             var mouse = Mouse.current;
             if (mouse == null) return;

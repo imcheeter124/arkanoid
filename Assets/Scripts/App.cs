@@ -208,8 +208,13 @@ namespace BrickGame
         {
             Audio.Apply(Config);
             if (!video || Application.isEditor) return;
-            FullScreenMode mode = Config.screenMode == 0 ? FullScreenMode.ExclusiveFullScreen
-                : Config.screenMode == 1 ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            FullScreenMode mode;
+            switch (Config.screenMode)
+            {
+                case 0: mode = FullScreenMode.ExclusiveFullScreen; break;
+                case 1: mode = FullScreenMode.FullScreenWindow; break;
+                default: mode = FullScreenMode.Windowed; break;
+            }
             Screen.SetResolution(Config.width, Config.height, mode);
         }
 
@@ -286,7 +291,7 @@ namespace BrickGame
                    (string.IsNullOrEmpty(s.savedAt) ? "" : $" · {s.savedAt}") + "</color>";
         }
 
-        public void Quit()
+        public static void Quit()
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;

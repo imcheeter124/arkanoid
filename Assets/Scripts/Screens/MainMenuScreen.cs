@@ -27,7 +27,7 @@ namespace BrickGame.Screens
             cont.interactable = Storage.HasSaveGame;
             UIKit.Button(menu.transform, "Редактор рівнів", () => app.ShowEditor(), 30).Size(-1, 72);
             UIKit.Button(menu.transform, "Налаштування", app.ShowSettings, 30).Size(-1, 72);
-            UIKit.Button(menu.transform, "Вихід", app.Quit, 30).Size(-1, 72);
+            UIKit.Button(menu.transform, "Вихід", App.Quit, 30).Size(-1, 72);
 
             string controls = app.Config.input == ControlDevice.Mouse
                 ? "Керування: миша · клацання — запуск кулі"
